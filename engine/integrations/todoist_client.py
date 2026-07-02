@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 import requests
 
+REQUEST_TIMEOUT_SECONDS = 15
+
 @dataclass
 class TodoistTask:
     """Represents a task to be created in Todoist"""
@@ -71,13 +73,13 @@ class TodoistClient:
         
         try:
             if method.upper() == 'GET':
-                response = requests.get(url, headers=headers)
+                response = requests.get(url, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS)
             elif method.upper() == 'POST':
-                response = requests.post(url, headers=headers, json=data)
+                response = requests.post(url, headers=headers, json=data, timeout=REQUEST_TIMEOUT_SECONDS)
             elif method.upper() == 'PUT':
-                response = requests.put(url, headers=headers, json=data)
+                response = requests.put(url, headers=headers, json=data, timeout=REQUEST_TIMEOUT_SECONDS)
             elif method.upper() == 'DELETE':
-                response = requests.delete(url, headers=headers)
+                response = requests.delete(url, headers=headers, timeout=REQUEST_TIMEOUT_SECONDS)
             else:
                 raise ValueError(f"Unsupported HTTP method: {method}")
             
