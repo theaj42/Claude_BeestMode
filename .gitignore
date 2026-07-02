@@ -25,3 +25,7 @@ logs/
 
 # Test files
 test-*
+
+# Python generated files
+__pycache__/
+*.py[cod]

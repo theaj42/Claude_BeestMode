@@ -10,8 +10,16 @@ import subprocess
 import sys
 import importlib
 import logging
+import os
 from typing import List, Dict, Optional
 from pathlib import Path
+
+AUTO_INSTALL_ENV = "CLAUDE_BEESTMODE_AUTO_INSTALL_DEPS"
+IMPORT_NAME_OVERRIDES = {
+    "pyyaml": "yaml",
+    "python-dotenv": "dotenv",
+    "pillow": "PIL",
+}
 
 class DependencyManager:
     """Manages dependencies for self-contained agents"""
@@ -19,6 +27,7 @@ class DependencyManager:
     def __init__(self, agent_name: str = "unknown"):
         self.agent_name = agent_name
         self.logger = logging.getLogger(f"DependencyManager-{agent_name}")
+        self.auto_install = os.getenv(AUTO_INSTALL_ENV, "").lower() in {"1", "true", "yes", "on"}
         
     def check_and_install_requirements(self, requirements: List[str]) -> Dict[str, bool]:
         """
@@ -35,16 +44,30 @@ class DependencyManager:
         for requirement in requirements:
             try:
                 # Try to import the package
-                importlib.import_module(requirement)
+                importlib.import_module(self._import_name(requirement))
                 results[requirement] = True
                 self.logger.debug(f"✅ {requirement} already available")
             except ImportError:
-                # Package not found, try to install it
+                if not self.auto_install:
+                    self.logger.warning(
+                        "%s is not installed. Install it explicitly or set %s=true "
+                        "to allow runtime dependency installation.",
+                        requirement,
+                        AUTO_INSTALL_ENV,
+                    )
+                    results[requirement] = False
+                    continue
+
                 self.logger.info(f"📦 Installing missing dependency: {requirement}")
-                success = self._install_package(requirement)
-                results[requirement] = success
+                results[requirement] = self._install_package(requirement)
                 
         return results
+
+    def _import_name(self, requirement: str) -> str:
+        """Return the module import name for a pip requirement string."""
+        package = requirement.split("==", 1)[0].split(">=", 1)[0].split("<=", 1)[0].split("~=", 1)[0]
+        package = package.split("[", 1)[0].strip().lower()
+        return IMPORT_NAME_OVERRIDES.get(package, package.replace("-", "_"))
     
     def _install_package(self, package: str) -> bool:
         """Install a single package using pip"""
