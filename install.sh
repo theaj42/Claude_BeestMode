@@ -209,6 +209,7 @@ merge_config() {
     # Read the template config
     local template_config="$SCRIPT_DIR/configs/default-mcp-config.json"
     local temp_config=$(mktemp)
+    local existing_config=""
     
     # Replace USERNAME placeholder
     sed "s/\$USERNAME/$(whoami)/g" "$template_config" > "$temp_config"
@@ -219,12 +220,19 @@ merge_config() {
     # If existing config exists, merge it
     if [ -f "$CLAUDE_CONFIG_PATH" ]; then
         # Create a merged configuration (simplified - just overwrite mcpServers section)
-        local existing_config=$(mktemp)
+        existing_config=$(mktemp)
         cp "$CLAUDE_CONFIG_PATH" "$existing_config"
         
         # Use jq to merge if available, otherwise replace
         if command -v jq &> /dev/null; then
-            jq -s '.[0] * .[1]' "$existing_config" "$temp_config" > "$CLAUDE_CONFIG_PATH"
+            local merged_config
+            merged_config=$(mktemp)
+            if jq -s '.[0] * .[1]' "$existing_config" "$temp_config" > "$merged_config"; then
+                mv "$merged_config" "$CLAUDE_CONFIG_PATH"
+            else
+                rm -f "$merged_config"
+                error_exit "Failed to merge Claude Desktop configuration; original config backup was preserved"
+            fi
         else
             warn "jq not available - replacing entire configuration"
             cp "$temp_config" "$CLAUDE_CONFIG_PATH"
@@ -237,6 +245,9 @@ merge_config() {
     
     # Clean up
     rm -f "$temp_config" "$temp_config.bak"
+    if [ -n "$existing_config" ]; then
+        rm -f "$existing_config"
+    fi
     
     success "Claude Desktop configuration updated"
 }
